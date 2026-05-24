@@ -153,6 +153,29 @@ You can RDP in within ~60 seconds of the workflow starting. Everything continues
 
 ---
 
+## Secure File Sharing
+
+The workflow sets up **two ways** to transfer files through Tailscale.
+
+### SMB (Network File Share)
+
+- **Share folder:** `C:\TailscaleShare`
+- **Access:** `\\<TAILSCALE_IP>\TailscaleShare`
+- **Credentials:** User `RDP` / your RDP password
+- **Permission:** full read/write
+
+### SFTP (SSH File Transfer) — port 2222
+
+OpenSSH Server is installed and configured on **port 2222** (not 22, to avoid any conflict with RDP's profile service). The sshd service starts **automatically ~10 seconds after you log in** via RDP (triggered by a scheduled task), so it never interferes with the User Profile Service during boot/logon.
+
+- **Host:** `<TAILSCALE_IP>`
+- **Port:** `2222`
+- **User:** `RDP`
+- **Password:** your RDP password
+- **Share folder path:** `C:\TailscaleShare`
+
+---
+
 ## Session warnings
 
 The maintain loop prints warnings at key points and sends a Windows popup:
