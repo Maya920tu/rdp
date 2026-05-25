@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       install_vscode:
-        description: 'Install Visual Studio Code in background'
+        description: 'Install VS Code'
         required: false
         default: true
         type: boolean
@@ -14,17 +14,17 @@ on:
         default: true
         type: boolean
       install_node:
-        description: 'Install Node.js and npm packages in background'
+        description: 'Install Node.js and npm packages'
         required: false
         default: true
         type: boolean
       install_cli:
-        description: 'Install CLI tools in background'
+        description: 'Install CLI tools (gh, wget, bun)'
         required: false
         default: true
         type: boolean
       install_python:
-        description: 'Install Python packages in background'
+        description: 'Install Python packages (flask, django, etc.)'
         required: false
         default: true
         type: boolean
@@ -37,159 +37,198 @@ jobs:
 
     steps:
 
-      - name: Start Background Cleanup
+      - name: Run Cleanup (Background)
         run: |
-          $script = @'
-              $statusFile = "C:\setup_status.txt"
-              function Write-Status($component, $state) {
-                "[$([DateTime]::Now.ToString('HH:mm:ss'))] $state`: $component" | Out-File $statusFile -Append -Encoding UTF8
-              }
-              function Send-Notify($title, $msg) {
-                msg * "$title`: $msg" 2>$null | Out-Null
-              }
+          $statusFile = "C:\setup_status.txt"
 
-              # Initialize status file (overwrite with fresh start)
-              @(
-                  "[STEPS] VS Code | Node.js | CLI Tools | Python | Terminal | Cleanup"
-              ) | Out-File $statusFile -Encoding UTF8
+          # Initialize status file (overwrite with fresh start)
+          @(
+              "[STEPS] VS Code | Node.js | CLI Tools | Python | Terminal | Cleanup"
+          ) | Out-File $statusFile -Encoding UTF8
 
-              Write-Status "Cleanup" "INSTALL_STARTED"
+          "[$([DateTime]::Now.ToString('HH:mm:ss'))] INSTALL_STARTED: Cleanup" | Out-File $statusFile -Append -Encoding UTF8
 
-              # ── Android ──────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\Android" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Android" -ErrorAction SilentlyContinue
+          # Write the cleanup script and launch it in background
+          $cleanupScript = @'
+          $statusFile = "C:\setup_status.txt"
+          $logFile = "C:\setup\cleanup.log"
+          New-Item -ItemType Directory -Path "C:\setup" -Force | Out-Null
 
-              # ── Miniconda / Anaconda ──────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Miniconda" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\Miniconda3" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\tools\miniconda3" -ErrorAction SilentlyContinue
+          function Write-Status($component, $state) {
+            "[$([DateTime]::Now.ToString('HH:mm:ss'))] $state`: $component" | Out-File $statusFile -Append -Encoding UTF8
+          }
+          function Send-Notify($title, $msg) {
+            msg * "$title`: $msg" 2>$null | Out-Null
+          }
+          function Write-Log($msg) {
+            "$([DateTime]::Now.ToString('HH:mm:ss')) $msg" | Out-File $logFile -Append -Encoding UTF8
+          }
 
-              # ── Haskell ───────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\ghcup" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\ghc" -ErrorAction SilentlyContinue
+          # ── Android ──────────────────────────────────────────────
+          Write-Log "Android..."
+          Remove-Item -Recurse -Force "C:\Program Files\Android" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Android" -ErrorAction SilentlyContinue
 
-              # ── Rust ──────────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Users\runneradmin\.cargo" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Users\runneradmin\.rustup" -ErrorAction SilentlyContinue
+          # ── Miniconda / Anaconda ──────────────────────────────────
+          Write-Log "Miniconda..."
+          Remove-Item -Recurse -Force "C:\Miniconda" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\Miniconda3" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\tools\miniconda3" -ErrorAction SilentlyContinue
 
-              # ── Go ────────────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\Go" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Users\runneradmin\go" -ErrorAction SilentlyContinue
+          # ── Haskell ───────────────────────────────────────────────
+          Write-Log "Haskell..."
+          Remove-Item -Recurse -Force "C:\ghcup" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\ghc" -ErrorAction SilentlyContinue
 
-              # ── Boost C++ ─────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\local\boost*" -ErrorAction SilentlyContinue
+          # ── Rust ──────────────────────────────────────────────────
+          Write-Log "Rust..."
+          Remove-Item -Recurse -Force "C:\Users\runneradmin\.cargo" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Users\runneradmin\.rustup" -ErrorAction SilentlyContinue
 
-              # ── PHP ───────────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\tools\php" -ErrorAction SilentlyContinue
+          # ── Go ────────────────────────────────────────────────────
+          Write-Log "Go..."
+          Remove-Item -Recurse -Force "C:\Program Files\Go" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Users\runneradmin\go" -ErrorAction SilentlyContinue
 
-              # ── Azure CLI ─────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files (x86)\Microsoft SDKs\Azure" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Program Files\Microsoft SDKs\Azure" -ErrorAction SilentlyContinue
-              winget uninstall --id Microsoft.AzureCLI --silent --accept-source-agreements 2>$null | Out-Null
+          # ── Boost C++ ─────────────────────────────────────────────
+          Write-Log "Boost C++..."
+          Remove-Item -Recurse -Force "C:\local\boost*" -ErrorAction SilentlyContinue
 
-              # ── Amazon / AWS ──────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\Amazon" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Program Files (x86)\Amazon" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\Amazon" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Users\runneradmin\.aws" -ErrorAction SilentlyContinue
+          # ── PHP ───────────────────────────────────────────────────
+          Write-Log "PHP..."
+          Remove-Item -Recurse -Force "C:\tools\php" -ErrorAction SilentlyContinue
 
-              # ── CMake ─────────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\CMake" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\cmake" -ErrorAction SilentlyContinue
+          # ── Azure CLI ─────────────────────────────────────────────
+          Write-Log "Azure CLI..."
+          Remove-Item -Recurse -Force "C:\Program Files (x86)\Microsoft SDKs\Azure" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Program Files\Microsoft SDKs\Azure" -ErrorAction SilentlyContinue
+          winget uninstall --id Microsoft.AzureCLI --silent --accept-source-agreements 2>$null | Out-Null
 
-              # ── LLVM / Clang ──────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\LLVM" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\llvm" -ErrorAction SilentlyContinue
+          # ── Amazon / AWS ──────────────────────────────────────────
+          Write-Log "AWS..."
+          Remove-Item -Recurse -Force "C:\Program Files\Amazon" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Program Files (x86)\Amazon" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\Amazon" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Users\runneradmin\.aws" -ErrorAction SilentlyContinue
 
-              # ── Microsoft SDKs (Windows Kits) ────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files (x86)\Windows Kits" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Program Files\Microsoft SDKs" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Program Files (x86)\Microsoft SDKs" -ErrorAction SilentlyContinue
+          # ── CMake ─────────────────────────────────────────────────
+          Write-Log "CMake..."
+          Remove-Item -Recurse -Force "C:\Program Files\CMake" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\cmake" -ErrorAction SilentlyContinue
 
-              # ── Microsoft Visual Studio (Full IDE, NOT VS Code) ───────
-              Remove-Item -Recurse -Force "C:\Program Files\Microsoft Visual Studio" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Program Files (x86)\Microsoft Visual Studio" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\Microsoft\VisualStudio" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Users\runneradmin\AppData\Local\Microsoft\VisualStudio" -ErrorAction SilentlyContinue
+          # ── LLVM / Clang ──────────────────────────────────────────
+          Write-Log "LLVM / Clang..."
+          Remove-Item -Recurse -Force "C:\Program Files\LLVM" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\llvm" -ErrorAction SilentlyContinue
 
-              # ── Firefox ───────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\Mozilla Firefox" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Program Files (x86)\Mozilla Firefox" -ErrorAction SilentlyContinue
+          # ── Microsoft SDKs (Windows Kits) ────────────────────────
+          Write-Log "Windows SDKs..."
+          Remove-Item -Recurse -Force "C:\Program Files (x86)\Windows Kits" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Program Files\Microsoft SDKs" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Program Files (x86)\Microsoft SDKs" -ErrorAction SilentlyContinue
 
-              # ── Unity Hub ─────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\Unity Hub" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Program Files\Unity" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\Unity" -ErrorAction SilentlyContinue
+          # ── Microsoft Visual Studio (Full IDE, NOT VS Code) ───────
+          Write-Log "Visual Studio IDE..."
+          Remove-Item -Recurse -Force "C:\Program Files\Microsoft Visual Studio" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Program Files (x86)\Microsoft Visual Studio" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\Microsoft\VisualStudio" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Users\runneradmin\AppData\Local\Microsoft\VisualStudio" -ErrorAction SilentlyContinue
 
-              # ── R & RTools ────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\R" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Rtools*" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\R*" -ErrorAction SilentlyContinue
+          # ── Firefox ───────────────────────────────────────────────
+          Write-Log "Firefox..."
+          Remove-Item -Recurse -Force "C:\Program Files\Mozilla Firefox" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Program Files (x86)\Mozilla Firefox" -ErrorAction SilentlyContinue
 
-              # ── Azure Cosmos DB Emulator ──────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\Azure Cosmos DB Emulator" -ErrorAction SilentlyContinue
-              winget uninstall --id Microsoft.Azure.CosmosEmulator --silent --accept-source-agreements 2>$null | Out-Null
+          # ── Unity Hub ─────────────────────────────────────────────
+          Write-Log "Unity..."
+          Remove-Item -Recurse -Force "C:\Program Files\Unity Hub" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Program Files\Unity" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\Unity" -ErrorAction SilentlyContinue
 
-              # ── Azure Service Fabric ──────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\Microsoft Service Fabric" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\SFDevCluster" -ErrorAction SilentlyContinue
+          # ── R & RTools ────────────────────────────────────────────
+          Write-Log "R / RTools..."
+          Remove-Item -Recurse -Force "C:\Program Files\R" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Rtools*" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\R*" -ErrorAction SilentlyContinue
 
-              # ── Strawberry Perl ───────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Strawberry" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\strawberryperl" -ErrorAction SilentlyContinue
+          # ── Azure Cosmos DB Emulator ──────────────────────────────
+          Write-Log "Cosmos DB Emulator..."
+          Remove-Item -Recurse -Force "C:\Program Files\Azure Cosmos DB Emulator" -ErrorAction SilentlyContinue
+          winget uninstall --id Microsoft.Azure.CosmosEmulator --silent --accept-source-agreements 2>$null | Out-Null
 
-              # ── Chocolatey cache & lib ────────────────────────────────
-              Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\cache" -ErrorAction SilentlyContinue
+          # ── Azure Service Fabric ──────────────────────────────────
+          Write-Log "Service Fabric..."
+          Remove-Item -Recurse -Force "C:\Program Files\Microsoft Service Fabric" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\SFDevCluster" -ErrorAction SilentlyContinue
 
-              # ── Java / SQL Server / Selenium ──────────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\Java" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Program Files\Microsoft SQL Server" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\SeleniumWebDrivers" -ErrorAction SilentlyContinue
+          # ── Strawberry Perl ───────────────────────────────────────
+          Write-Log "Strawberry Perl..."
+          Remove-Item -Recurse -Force "C:\Strawberry" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib\strawberryperl" -ErrorAction SilentlyContinue
 
-              # ── dotnet (pre-installed heavy SDK) ─────────────────────
-              Remove-Item -Recurse -Force "C:\Program Files\dotnet" -ErrorAction SilentlyContinue
+          # ── Chocolatey cache & lib ────────────────────────────────
+          Write-Log "Chocolatey cache..."
+          Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\lib" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\ProgramData\chocolatey\cache" -ErrorAction SilentlyContinue
 
-              # ── Temp files ────────────────────────────────────────────
-              Remove-Item -Recurse -Force "C:\Windows\Temp\*" -ErrorAction SilentlyContinue
-              Remove-Item -Recurse -Force "C:\Users\runneradmin\AppData\Local\Temp\*" -ErrorAction SilentlyContinue
+          # ── Java / SQL Server / Selenium ──────────────────────────
+          Write-Log "Java / SQL Server / Selenium..."
+          Remove-Item -Recurse -Force "C:\Program Files\Java" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Program Files\Microsoft SQL Server" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\SeleniumWebDrivers" -ErrorAction SilentlyContinue
 
-              # ── Cleanup leftover desktop shortcuts ─────────────────────
-              $shortcutPatterns = @(
-                  "*Firefox*", "*Firefox*",
-                  "*Unity*", "*Unity Hub*",
-                  "*R 4*", "*Rtools*",
-                  "*Android*", "*Android Studio*",
-                  "*Azure*", "*Cosmos*", "*Service Fabric*",
-                  "*Microsoft Visual Studio*", "*Visual Studio 20*"
-              )
-              $locations = @(
-                  "C:\Users\Public\Desktop",
-                  "C:\Users\runneradmin\Desktop",
-                  "C:\Users\RDP\Desktop",
-                  "C:\ProgramData\Microsoft\Windows\Start Menu\Programs"
-              )
-              $removed = 0
-              foreach ($loc in $locations) {
-                  if (-not (Test-Path $loc)) { continue }
-                  foreach ($pattern in $shortcutPatterns) {
-                      Get-ChildItem "$loc\$pattern*" -Include *.lnk, *.url -ErrorAction SilentlyContinue | ForEach-Object {
-                          Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue
-                          $removed++
-                      }
+          # ── dotnet (pre-installed heavy SDK) ─────────────────────
+          Write-Log "dotnet SDK..."
+          Remove-Item -Recurse -Force "C:\Program Files\dotnet" -ErrorAction SilentlyContinue
+
+          # ── Temp files ────────────────────────────────────────────
+          Write-Log "Temp files..."
+          Remove-Item -Recurse -Force "C:\Windows\Temp\*" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "C:\Users\runneradmin\AppData\Local\Temp\*" -ErrorAction SilentlyContinue
+
+          # ── Cleanup leftover desktop shortcuts ─────────────────────
+          $shortcutPatterns = @(
+              "*Firefox*", "*Firefox*",
+              "*Unity*", "*Unity Hub*",
+              "*R 4*", "*Rtools*",
+              "*Android*", "*Android Studio*",
+              "*Azure*", "*Cosmos*", "*Service Fabric*",
+              "*Microsoft Visual Studio*", "*Visual Studio 20*"
+          )
+          $locations = @(
+              "C:\Users\Public\Desktop",
+              "C:\Users\runneradmin\Desktop",
+              "C:\Users\RDP\Desktop",
+              "C:\ProgramData\Microsoft\Windows\Start Menu\Programs"
+          )
+          $removed = 0
+          foreach ($loc in $locations) {
+              if (-not (Test-Path $loc)) { continue }
+              foreach ($pattern in $shortcutPatterns) {
+                  Get-ChildItem "$loc\$pattern*" -Include *.lnk, *.url -ErrorAction SilentlyContinue | ForEach-Object {
+                      Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue
+                      $removed++
                   }
               }
-              if ($removed -gt 0) { Write-Status "Cleanup" "SHORTCUTS_REMOVED"; Write-Host "Removed $removed leftover shortcut(s)" }
+          }
+          if ($removed -gt 0) { Write-Status "Cleanup" "SHORTCUTS_REMOVED" }
 
-              Write-Status "Cleanup" "INSTALL_DONE"
-              Send-Notify "Cleanup" "Disk space freed."
-              Write-Host "Background cleanup done!"
-              Get-PSDrive C | Select-Object Used, Free
+          Write-Status "Cleanup" "INSTALL_DONE"
+          Send-Notify "Cleanup" "Disk space freed."
+          Get-PSDrive C | Select-Object Used, Free | Out-File $logFile -Append -Encoding UTF8
+          Write-Log "Cleanup complete!"
           '@
-          $scriptPath = "$env:TEMP\cleanup.ps1"
-          $script | Out-File $scriptPath -Encoding UTF8
-          Start-Process powershell -ArgumentList "-ExecutionPolicy Bypass -File `"$scriptPath`"" -WindowStyle Hidden
-          Write-Host "Cleanup started in background..."
+
+          $cleanupPath = "C:\setup\cleanup.ps1"
+          New-Item -ItemType Directory -Path "C:\setup" -Force | Out-Null
+          $cleanupScript | Out-File $cleanupPath -Encoding UTF8
+
+          # Launch cleanup in background (non-blocking) — frees up 10-15 min for other steps
+          Start-Process powershell -ArgumentList "-ExecutionPolicy Bypass -File `"$cleanupPath`"" -WindowStyle Hidden
+
+          Write-Host "Cleanup launched in background — other steps will run in parallel."
+          # Give it a moment to initialize before subsequent steps start
+          Start-Sleep -Seconds 3
 
       - name: Configure Core RDP Settings
         run: |
@@ -329,32 +368,36 @@ jobs:
           powercfg /setactive "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" 2>$null
           Write-Host "Power scheme set to High Performance"
 
+      - name: Validate required secrets
+        run: |
+          $missing = @()
+          if (-not "${{ secrets.TAILSCALE_AUTH_KEY }}") { $missing += "TAILSCALE_AUTH_KEY" }
+          if ($missing.Count -gt 0) {
+            Write-Error "Missing required secrets: $($missing -join ', ')"
+            exit 1
+          }
+          Write-Host "All required secrets are set."
+
       - name: Install Tailscale
         run: |
-            # Install Tailscale
+            # NOTE: setup-lib.ps1 not available yet — checkout runs after this step
             winget install -e --id Tailscale.Tailscale --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 |
                 Where-Object { $_ -notmatch '^\s*[-\\|/]\s*$' -and $_ -notmatch 'Waiting for another' } |
                 ForEach-Object { Write-Host $_ }
 
-            # Refresh PATH
             $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" +
                         [System.Environment]::GetEnvironmentVariable("Path","User")
 
-            # Check known installation paths FIRST (fast)
             $knownPaths = @(
                 "C:\Program Files\Tailscale\tailscale.exe",
                 "C:\Program Files (x86)\Tailscale\tailscale.exe"
             )
-            
             $tsExe = $knownPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
-
-            # Fallback: check PATH
             if (-not $tsExe) {
                 $tsExe = Get-Command tailscale -ErrorAction SilentlyContinue |
                         Select-Object -ExpandProperty Source
             }
 
-            # Fallback: MSI download (only if winget completely failed)
             if (-not $tsExe) {
                 Write-Host "winget failed, trying MSI fallback..."
                 $tsUrl = "https://pkgs.tailscale.com/stable/tailscale-setup-1.82.0-amd64.msi"
@@ -363,11 +406,8 @@ jobs:
                 $exitCode = (Start-Process msiexec.exe -ArgumentList "/i `"$installerPath`" /quiet /norestart" -Wait -PassThru).ExitCode
                 Write-Host "MSI exit code: $exitCode"
                 Remove-Item $installerPath -Force
-
                 $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" +
                             [System.Environment]::GetEnvironmentVariable("Path","User")
-
-                # Check known path again after MSI
                 $tsExe = $knownPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
             }
 
@@ -375,7 +415,6 @@ jobs:
                 Write-Error "tailscale.exe not found after all attempts"
                 exit 1
             }
-
             Write-Host "Found Tailscale at: $tsExe"
             echo "TAILSCALE_EXE=$tsExe" >> $env:GITHUB_ENV
 
@@ -407,6 +446,435 @@ jobs:
               exit 1
           }
           Write-Host "TCP connectivity successful!"
+
+      - name: Configure Git
+        run: |
+          $gitName = "${{ secrets.GIT_USERNAME }}"
+          $gitEmail = "${{ secrets.GIT_EMAIL }}"
+          if (-not $gitName -or -not $gitEmail) {
+              Write-Host "GIT_USERNAME or GIT_EMAIL secret not set, skipping Git config..."
+              exit 0
+          }
+          git config --system user.name "$gitName"
+          git config --system user.email "$gitEmail"
+          git config --system core.autocrlf false
+          git config --system init.defaultBranch main
+          Write-Host "Git configured for $gitName!"
+
+      - name: Checkout repository (for helper files)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/workflows/fs.html
+            .github/workflows/setup-lib.ps1
+            .github/workflows/file-server.ps1
+          sparse-checkout-cone-mode: false
+
+      - name: Install Visual Studio Code and Extensions
+        if: ${{ github.event.inputs.install_vscode == 'true' || github.event.inputs.install_extensions == 'true' }}
+        run: |
+          . "$env:GITHUB_WORKSPACE\.github\workflows\setup-lib.ps1"
+
+          Write-Status "VS Code" "INSTALL_STARTED"
+
+          $installVsCode = "${{ github.event.inputs.install_vscode }}"
+          $installExtensions = "${{ github.event.inputs.install_extensions }}"
+
+          # Dependency: if VS Code is unchecked, extensions are disabled too
+          if ($installVsCode -ne 'true') { $installExtensions = 'false' }
+
+          if ($installVsCode -eq 'true') {
+            Write-Host "Installing Visual Studio Code..."
+            Install-Or-Update -Id Microsoft.VisualStudioCode -Name "VS Code" -MachineScope
+            if ($script:lastWingetCode -ne 0) {
+              Write-Error "VS Code install failed (winget exit code $script:lastWingetCode)"
+              exit $script:lastWingetCode
+            }
+            Write-Host "Visual Studio Code ready."
+
+            $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+
+            $vsCodeCandidates = @(
+              "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd",
+              "C:\Program Files\Microsoft VS Code\bin\code.cmd"
+            )
+            $codeCmd = $vsCodeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $codeCmd) {
+              Write-Error "VS Code installation failed: code.cmd not found"
+              exit 1
+            }
+
+            $version = (& $codeCmd --version)[0]
+            Write-Host "VS Code version: $version"
+
+            $vsCodeBinDir = Split-Path $codeCmd -Parent
+            $machinePath = [System.Environment]::GetEnvironmentVariable("Path", "Machine")
+            if ($machinePath -notlike "*$vsCodeBinDir*") {
+              [System.Environment]::SetEnvironmentVariable("Path", $machinePath + ";" + $vsCodeBinDir, "Machine")
+            }
+            Write-Host "Added $vsCodeBinDir to system PATH"
+
+            $vsCodeExe = (Split-Path $codeCmd -Parent) + "\..\Code.exe"
+
+            # ── Desktop shortcuts ──
+            foreach ($user in @("runneradmin", "RDP")) {
+              $userDesktop = "C:\Users\$user\Desktop"
+              if (-not (Test-Path $userDesktop)) { New-Item -ItemType Directory -Path $userDesktop -Force | Out-Null }
+              $ok = $false
+              try {
+                $wshell = New-Object -ComObject WScript.Shell
+                $shortcut = $wshell.CreateShortcut("$userDesktop\Visual Studio Code.lnk")
+                $shortcut.TargetPath = $vsCodeExe
+                $shortcut.WorkingDirectory = "%USERPROFILE%"
+                $shortcut.Description = "Visual Studio Code"
+                $shortcut.Save()
+                $ok = $true
+              } catch { }
+              if (-not $ok) {
+                $urlContent = "[InternetShortcut]`nURL=file:///$($vsCodeExe.Replace('\','/'))`nIconIndex=0`nIconFile=$vsCodeExe"
+                Set-Content -Path "$userDesktop\Visual Studio Code.url" -Value $urlContent -Encoding UTF8
+              }
+            }
+
+            # ── "Open with Code" Windows Explorer context menu ──
+            $codePaths = @(
+              "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe",
+              "C:\Program Files\Microsoft VS Code\Code.exe"
+            )
+            $codeExeForMenu = $codePaths | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if ($codeExeForMenu) {
+              reg.exe add "HKCR\*\shell\VSCode" /ve /d "Open with Code" /f 2>$null
+              reg.exe add "HKCR\*\shell\VSCode\command" /ve /d "`"$codeExeForMenu`" `"%1`"" /f 2>$null
+              reg.exe add "HKCR\Directory\shell\VSCode" /ve /d "Open with Code" /f 2>$null
+              reg.exe add "HKCR\Directory\shell\VSCode\command" /ve /d "`"$codeExeForMenu`" `"%1`"" /f 2>$null
+              reg.exe add "HKCR\Directory\Background\shell\VSCode" /ve /d "Open with Code" /f 2>$null
+              reg.exe add "HKCR\Directory\Background\shell\VSCode\command" /ve /d "`"$codeExeForMenu`" `"%V`"" /f 2>$null
+              Write-Host "Added 'Open with Code' context menu entries"
+            }
+
+            # ── Start Menu & taskbar pin ──
+            $startMenuPath = "C:\ProgramData\Microsoft\Windows\Start Menu\Programs"
+            try {
+              $wshell = New-Object -ComObject WScript.Shell
+              $stShortcut = $wshell.CreateShortcut("$startMenuPath\Visual Studio Code.lnk")
+              $stShortcut.TargetPath = $vsCodeExe
+              $stShortcut.Save()
+              $shell = New-Object -ComObject Shell.Application
+              $folder = $shell.Namespace($startMenuPath)
+              $item = $folder.ParseName("Visual Studio Code.lnk")
+              if ($item) {
+                $verb = $item.Verbs() | Where-Object { $_.Name -match "(?i)pin to taskbar" }
+                if ($verb) { $verb.DoIt() }
+              }
+            } catch { }
+
+            # ── Schedule pin for RDP user ──
+            $rdpPassword = $null
+            if ($env:RDP_CREDS -match 'Password: (.+)$') { $rdpPassword = $Matches[1] }
+            if ($rdpPassword) {
+              $pinScript = @'
+                $vsCodeExe = "C:\Program Files\Microsoft VS Code\Code.exe"
+                $sp = "C:\ProgramData\Microsoft\Windows\Start Menu\Programs"
+                $retries = 0
+                while ((-not (Test-Path $vsCodeExe)) -and $retries -lt 30) { Start-Sleep -Seconds 10; $retries++ }
+                if (Test-Path $vsCodeExe) {
+                  $w = New-Object -ComObject WScript.Shell
+                  $s = $w.CreateShortcut("$sp\Visual Studio Code.lnk"); $s.TargetPath = $vsCodeExe; $s.Save()
+                  $sh = New-Object -ComObject Shell.Application
+                  $i1 = $sh.Namespace($sp).ParseName("Visual Studio Code.lnk")
+                  if ($i1) { $v = $i1.Verbs() | Where-Object { $_.Name -match "(?i)pin to taskbar" }; if ($v) { $v.DoIt() } }
+                  $i2 = $sh.Namespace($sp).ParseName("Windows Terminal.lnk")
+                  if ($i2) { $v = $i2.Verbs() | Where-Object { $_.Name -match "(?i)pin to taskbar" }; if ($v) { $v.DoIt() } }
+                }
+          '@
+              $pinScriptPath = "C:\setup\pin_rdp_taskbar.ps1"
+              New-Item -ItemType Directory -Path "C:\setup" -Force | Out-Null
+              $pinScript | Out-File $pinScriptPath -Encoding UTF8
+              $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -File `"$pinScriptPath`" -WindowStyle Hidden"
+              $trigger = New-ScheduledTaskTrigger -AtLogOn -User "RDP"
+              $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -Hidden
+              Register-ScheduledTask -TaskName "RDP-PinTaskbar" -Action $action -Trigger $trigger -Settings $settings -User "RDP" -Password $rdpPassword -RunLevel Limited 2>$null | Out-Null
+            }
+
+            # ── VS Code Settings ──
+            $settingsDir = "C:\Users\RDP\AppData\Roaming\Code\User"
+            New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
+            $settings = @{
+              "editor.fontSize" = 16
+              "files.autoSave" = "afterDelay"
+              "files.autoSaveDelay" = 1000
+              "explorer.compactFolders" = $false
+            }
+            $settings | ConvertTo-Json | Set-Content -Path "$settingsDir\settings.json" -Encoding UTF8
+            Write-Host "VS Code settings written for RDP user"
+
+            # ── Schedule RDP logon diagnostics ──
+            $rdpPassword = $null
+            if ($env:RDP_CREDS -match 'Password: (.+)$') { $rdpPassword = $Matches[1] }
+            if ($rdpPassword) {
+              $diagScript = @'
+                $out = "C:\setup\rdp_login_diagnostics.txt"
+                New-Item -ItemType Directory -Path "C:\setup" -Force | Out-Null
+                Add-Content -Path $out -Value ("=== RDP Logon Diagnostics: $(Get-Date) ===")
+                try {
+                    Add-Content -Path $out -Value ("whoami: " + (whoami))
+                    Add-Content -Path $out -Value ("CurrentUser: " + $env:USERNAME)
+                    Add-Content -Path $out -Value "\n-- Services --"
+                    Get-Service UserProfileService, TermService | Select-Object Name, Status, StartType | Format-List | Out-String | Add-Content -Path $out
+                    Add-Content -Path $out -Value "\n-- Scheduled Tasks --"
+                    schtasks /Query /FO LIST /V | Out-String | Add-Content -Path $out
+                    Add-Content -Path $out -Value "\n-- RDP User Profile --"
+                    if (Test-Path "C:\Users\RDP") { Get-ChildItem "C:\Users\RDP" -Force | Select Name, LastWriteTime | Out-String | Add-Content -Path $out } else { Add-Content -Path $out -Value "C:\Users\RDP missing" }
+                    Add-Content -Path $out -Value "\n-- SMB Shares --"
+                    try { Get-SmbShare | Out-String | Add-Content -Path $out } catch { Add-Content -Path $out -Value "Get-SmbShare failed: $_" }
+                    Add-Content -Path $out -Value "\n-- Recent Application Events (last 10 minutes) --"
+                    $start = (Get-Date).AddMinutes(-10)
+                    Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$start} -MaxEvents 200 | Format-List -Property TimeCreated, Id, LevelDisplayName, ProviderName, Message | Out-String | Add-Content -Path $out
+                    Add-Content -Path $out -Value "\n-- Recent System Events (last 10 minutes) --"
+                    Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=$start} -MaxEvents 200 | Format-List -Property TimeCreated, Id, LevelDisplayName, ProviderName, Message | Out-String | Add-Content -Path $out
+                    Add-Content -Path $out -Value "\n-- End Diagnostics --"
+                } catch {
+                    Add-Content -Path $out -Value ("Diagnostics failed: " + $_.Exception.Message)
+                }
+          '@
+              $diagPath = "C:\setup\rdp_diagnostics.ps1"
+              New-Item -ItemType Directory -Path "C:\setup" -Force | Out-Null
+              $diagScript | Out-File -FilePath $diagPath -Encoding UTF8
+              $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -File `"$diagPath`""
+              $trigger = New-ScheduledTaskTrigger -AtLogOn -User "RDP"
+              $trigger.Delay = "PT15S"
+              $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -Hidden
+              Register-ScheduledTask -TaskName "RDP-Logon-Diagnostics" -Action $action -Trigger $trigger -Settings $settings -User "RDP" -Password $rdpPassword -RunLevel Limited -Force
+              Write-Host "Scheduled RDP logon diagnostics"
+            }
+          }
+
+          if ($installExtensions -eq 'true') {
+            if (-not $codeCmd) {
+              $vsCodeCandidates = @(
+                "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd",
+                "C:\Program Files\Microsoft VS Code\bin\code.cmd"
+              )
+              $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+              $codeCmd = $vsCodeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+            }
+            if (-not $codeCmd) {
+              Write-Error "VS Code not found, cannot install extensions"
+              exit 1
+            }
+
+            $extensions = @(
+              "GitHub.copilot",
+              "GitHub.vscode-github-actions",
+              "GitHub.vscode-pull-request-github",
+              "sst-dev.opencode",
+              "ms-python.python",
+              "ms-python.vscode-pylance",
+              "ms-python.black-formatter",
+              "ms-toolsai.jupyter",
+              "Google.colab",
+              "formulahendry.auto-rename-tag",
+              "formulahendry.auto-close-tag",
+              "formulahendry.code-runner",
+              "dbaeumer.vscode-eslint",
+              "esbenp.prettier-vscode",
+              "joy-yu.css-snippets",
+              "pranaygp.vscode-css-peek",
+              "stivo.tailwind-fold",
+              "bradlc.vscode-tailwindcss",
+              "dsznajder.es7-react-js-snippets",
+              "christian-kohler.path-intellisense",
+              "christian-kohler.npm-intellisense",
+              "WallabyJs.quokka-vscode",
+              "WallabyJs.wallaby-vscode",
+              "naumovs.color-highlight",
+              "PKief.material-icon-theme",
+              "eamodio.gitlens",
+              "ms-vsliveshare.vsliveshare",
+              "janisdd.vscode-edit-csv",
+              "dotenv.dotenv-vscode",
+              "humao.rest-client",
+              "rangav.vscode-thunder-client",
+              "WallabyJs.console-ninja",
+              "Prisma.prisma",
+              "ms-azuretools.vscode-docker",
+              "ritwickdey.LiveServer",
+              "streetsidesoftware.code-spell-checker"
+            )
+
+            $existingExts = & $codeCmd --list-extensions
+            if ($existingExts -match 'copilot') {
+              Write-Host "Copilot is already present, skipping GitHub.copilot"
+              $extensions = $extensions | Where-Object { $_ -notmatch 'copilot' }
+            }
+
+            foreach ($ext in $extensions) {
+              if ($existingExts -contains $ext) {
+                Write-Host "Already installed: $ext"
+              } else {
+                Write-Host "Installing extension: $ext"
+                & $codeCmd --install-extension $ext --force 2>&1
+              }
+            }
+
+            $rdpExtensions = "C:\Users\RDP\.vscode\extensions"
+            $srcExtensions = "$env:USERPROFILE\.vscode\extensions"
+            if (Test-Path $srcExtensions) {
+              New-Item -ItemType Directory -Path $rdpExtensions -Force | Out-Null
+              Copy-Item -Path "$srcExtensions\*" -Destination $rdpExtensions -Recurse -Force
+            }
+
+            Write-Host "VS Code extensions installed!"
+          }
+
+          Write-Status "VS Code" "INSTALL_DONE"
+          Send-Notify "VS Code" "VS Code + extensions ready."
+          Write-Host "Visual Studio Code setup complete!"
+
+      - name: Install Node.js and npm Packages
+        if: ${{ github.event.inputs.install_node == 'true' }}
+        run: |
+          . "$env:GITHUB_WORKSPACE\.github\workflows\setup-lib.ps1"
+
+          Write-Status "Node.js" "INSTALL_STARTED"
+          Write-Host "Installing Node.js..."
+
+          # Check if Node.js is already available and recent
+          $existingNode = & node --version 2>$null
+          $needNodeInstall = $true
+          if ($existingNode -match 'v?(\d+)\.') {
+            $existingMajor = [int]$Matches[1]
+            if ($existingMajor -ge 22) {
+              Write-Host "Node.js $existingNode already installed and recent (v22+), skipping download."
+              $needNodeInstall = $false
+              $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+            } else {
+              Write-Host "Node.js $existingNode found but v22+ desired, upgrading..."
+            }
+          }
+
+          if ($needNodeInstall) {
+            # Direct ZIP download — avoids MSI 1603 crash on Windows Server 2025
+            $nodeVer = "22.14.0"
+            $zipUrl = "https://nodejs.org/dist/v$nodeVer/node-v$nodeVer-win-x64.zip"
+            $zipPath = "$env:TEMP\node.zip"
+            $extractDir = "C:\Program Files\nodejs"
+            try {
+              Write-Host "Downloading Node.js v$nodeVer (ZIP)..."
+              Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing
+              Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+              Remove-Item $zipPath -Force
+              $nodeDir = (Get-ChildItem "$extractDir\node-v*" -Directory | Select-Object -First 1).FullName
+              [System.Environment]::SetEnvironmentVariable("Path", [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";$nodeDir", "Machine")
+              $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+            } catch {
+              Write-Error "Node.js install failed: $_"
+              exit 1
+            }
+          }
+
+          $nodeVer = & node --version
+          Write-Host "Node.js $nodeVer installed successfully."
+          npm install -g yarn pnpm typescript ts-node nodemon
+
+          Write-Status "Node.js" "INSTALL_DONE"
+          Send-Notify "Node.js" "Node + npm global packages installed."
+          Write-Host "Node.js + npm packages done!"
+
+      - name: Install CLI Tools
+        if: ${{ github.event.inputs.install_cli == 'true' }}
+        run: |
+          . "$env:GITHUB_WORKSPACE\.github\workflows\setup-lib.ps1"
+
+          Write-Status "CLI Tools" "INSTALL_STARTED"
+          Write-Host "Installing CLI tools..."
+
+          Install-Or-Update -Id GitHub.cli -Name "GitHub CLI" -MachineScope -SkipUpgrade
+          if ($script:lastWingetCode -ne 0) { Write-Error "GitHub CLI failed ($script:lastWingetCode)"; exit $script:lastWingetCode }
+
+          Install-Or-Update -Id JernejSimoncic.Wget -Name Wget -MachineScope
+          if ($script:lastWingetCode -ne 0) { Write-Error "Wget failed ($script:lastWingetCode)"; exit $script:lastWingetCode }
+
+          Install-Or-Update -Id Oven-sh.Bun -Name Bun -MachineScope
+          if ($script:lastWingetCode -ne 0) { Write-Error "Bun failed ($script:lastWingetCode)"; exit $script:lastWingetCode }
+
+          Write-Status "CLI Tools" "INSTALL_DONE"
+          Send-Notify "CLI Tools" "gh, wget, bun installed."
+          Write-Host "CLI tools done!"
+
+      - name: Install Python Packages
+        if: ${{ github.event.inputs.install_python == 'true' }}
+        run: |
+          . "$env:GITHUB_WORKSPACE\.github\workflows\setup-lib.ps1"
+
+          Write-Status "Python Packages" "INSTALL_STARTED"
+          Write-Host "Installing Python packages..."
+          $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+          python -m pip install --upgrade pip
+          python -m pip install requests numpy pandas flask fastapi uvicorn django python-dotenv httpx pytest black pylint
+
+          Write-Status "Python Packages" "INSTALL_DONE"
+          Send-Notify "Python Packages" "pip installs completed."
+          Write-Host "Python packages done!"
+
+      - name: Install Windows Terminal
+        run: |
+          . "$env:GITHUB_WORKSPACE\.github\workflows\setup-lib.ps1"
+
+          Write-Status "Windows Terminal" "INSTALL_STARTED"
+          Write-Host "Installing Windows Terminal..."
+          Write-Host "Windows Terminal is an MSIX app — only user-scope install is supported."
+          Install-Or-Update -Id Microsoft.WindowsTerminal -Name "Windows Terminal"
+          if ($script:lastWingetCode -ne 0) {
+            Write-Host "::warning::Windows Terminal install failed (exit code $script:lastWingetCode) — continuing without it."
+            $wtInstallFailed = $true
+          }
+
+          if (-not $wtInstallFailed) {
+            $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+
+            $termCandidates = @(
+              "$env:LOCALAPPDATA\Microsoft\WindowsApps\wt.exe",
+              "C:\Program Files\WindowsApps\*WindowsTerminal*\wt.exe"
+            )
+            $termExe = $null
+            foreach ($c in $termCandidates) {
+              $found = Get-ChildItem $c -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+              if ($found) { $termExe = $found; break }
+            }
+            if (-not $termExe) { $termExe = "wt.exe" }
+
+            $rdpDesktop = "C:\Users\RDP\Desktop"
+            if (-not (Test-Path $rdpDesktop)) { New-Item -ItemType Directory -Path $rdpDesktop -Force | Out-Null }
+            try {
+              $wshell = New-Object -ComObject WScript.Shell
+              $shortcut = $wshell.CreateShortcut("$rdpDesktop\Windows Terminal.lnk")
+              $shortcut.TargetPath = $termExe
+              $shortcut.Save()
+              $startMenuPath = "C:\ProgramData\Microsoft\Windows\Start Menu\Programs"
+              $stShortcut = $wshell.CreateShortcut("$startMenuPath\Windows Terminal.lnk")
+              $stShortcut.TargetPath = $termExe
+              $stShortcut.Save()
+              try {
+                $shell = New-Object -ComObject Shell.Application
+                $folder = $shell.Namespace($startMenuPath)
+                $item = $folder.ParseName("Windows Terminal.lnk")
+                if ($item) {
+                  $verbs = $item.Verbs()
+                  foreach ($v in $verbs) {
+                    if ($v.Name -match "(?i)pin to taskbar") { $v.DoIt(); break }
+                  }
+                }
+              } catch { }
+            } catch { }
+
+            Write-Status "Windows Terminal" "INSTALL_DONE"
+            Send-Notify "Windows Terminal" "Installed with desktop shortcut."
+            Write-Host "Windows Terminal setup done!"
+          } else {
+            Write-Status "Windows Terminal" "SKIPPED (install failed)"
+            Write-Host "Windows Terminal setup skipped due to install failure."
+          }
 
       - name: Create Secure Tailscale File Share (SMB)
         run: |
@@ -450,415 +918,9 @@ jobs:
 
           New-Item -ItemType Directory -Path "C:\setup" -Force | Out-Null
 
-          @'
-          <!DOCTYPE html>
-          <html lang="en">
-          <head>
-          <meta charset="UTF-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Tailscale File Share</title>
-          <style>
-            * { box-sizing: border-box; margin: 0; padding: 0; }
-            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; display: flex; justify-content: center; padding: 40px 20px; }
-            .container { max-width: 900px; width: 100%; }
-            h1 { font-size: 24px; font-weight: 600; margin-bottom: 4px; }
-            .subtitle { color: #94a3b8; font-size: 14px; margin-bottom: 20px; }
-            .subtitle code { background: #1e293b; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
-            .drop-zone { border: 2px dashed #334155; border-radius: 12px; padding: 30px; text-align: center; cursor: pointer; transition: all .2s; background: #1e293b; }
-            .drop-zone:hover, .drop-zone.dragover { border-color: #3b82f6; background: #1e3a5f; }
-            .drop-zone svg { width: 40px; height: 40px; color: #64748b; margin-bottom: 8px; }
-            .drop-zone.dragover svg { color: #3b82f6; }
-            .drop-zone p { font-size: 15px; color: #94a3b8; margin-bottom: 0; }
-            .drop-zone .hint { font-size: 13px; color: #64748b; margin-top: 6px; }
-            input[type="file"] { display: none; }
-            .upload-progress { display: none; margin-top: 12px; }
-            .upload-progress .bar { height: 4px; background: #1e293b; border-radius: 2px; overflow: hidden; }
-            .upload-progress .bar .fill { height: 100%; background: #3b82f6; width: 0%; transition: width .3s; }
-            .upload-progress .label { font-size: 13px; color: #94a3b8; margin-top: 4px; }
-            .toolbar { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 12px; gap: 8px; flex-wrap: wrap; }
-            .toolbar-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-            .toolbar-left h2 { font-size: 18px; font-weight: 500; white-space: nowrap; }
-            .toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-            .search-bar { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 6px 12px; border-radius: 6px; font-size: 13px; width: 140px; outline: none; transition: border .15s; }
-            .search-bar:focus { border-color: #3b82f6; }
-            .search-bar::placeholder { color: #64748b; }
-            .sort-select { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 6px 10px; border-radius: 6px; font-size: 13px; outline: none; cursor: pointer; transition: border .15s; }
-            .sort-select:focus { border-color: #3b82f6; }
-            .sort-select option { background: #0f172a; color: #e2e8f0; }
-            .btn { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; transition: all .15s; }
-            .btn:hover { background: #334155; border-color: #475569; }
-            .btn-danger { border-color: #7f1d1d; color: #fca5a5; }
-            .btn-danger:hover { background: #3b1f1f; border-color: #ef4444; }
-            .file-list { margin-top: 0; }
-            .file-item { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #1e293b; border-radius: 8px; margin-bottom: 6px; transition: background .15s; }
-            .file-item:hover { background: #243351; }
-            .file-item .cb { accent-color: #3b82f6; width: 16px; height: 16px; cursor: pointer; flex-shrink: 0; }
-            .file-item .icon { font-size: 16px; flex-shrink: 0; width: 22px; text-align: center; }
-            .file-item .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-            .file-item .info .name { font-size: 14px; word-break: break-all; }
-            .file-item .info .name a { color: #e2e8f0; text-decoration: none; }
-            .file-item .info .name a:hover { color: #93c5fd; }
-            .file-item .info .meta { font-size: 11px; color: #64748b; display: flex; gap: 12px; }
-            .file-item .actions { display: flex; gap: 2px; flex-shrink: 0; }
-            .file-item .actions button { background: none; border: none; cursor: pointer; font-size: 14px; padding: 4px 6px; border-radius: 4px; color: #94a3b8; transition: all .1s; line-height: 1; }
-            .file-item .actions .rename-btn:hover { color: #93c5fd; background: #1e3a5f; }
-            .file-item .actions .dl-btn:hover { color: #86efac; background: #143023; }
-            .file-item .actions .del-btn:hover { color: #fca5a5; background: #3b1f1f; }
-            .empty-state { text-align: center; padding: 40px; color: #64748b; font-size: 14px; }
-            .count-label { color: #64748b; font-size: 13px; }
+          Copy-Item "$env:GITHUB_WORKSPACE\.github\workflows\fs.html" $htmlPath
 
-            .upload-wrap { position: relative; }
-            .upload-btn { background: #1d4ed8; border: 1px solid #2563eb; color: #fff; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; transition: all .15s; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-            .upload-btn:hover { background: #2563eb; }
-            .upload-menu { display: none; position: absolute; top: 100%; left: 0; margin-top: 4px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; overflow: hidden; z-index: 10; min-width: 180px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-            .upload-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; border: none; background: none; color: #e2e8f0; font-size: 13px; cursor: pointer; transition: background .1s; text-align: left; }
-            .upload-menu button:hover { background: #334155; }
-
-            @media (max-width: 640px) {
-              body { padding: 16px 12px; }
-              .drop-zone { padding: 20px; }
-              .drop-zone svg { width: 32px; height: 32px; }
-              .drop-zone p { font-size: 14px; }
-              .toolbar { flex-direction: column; align-items: stretch; }
-              .toolbar-left, .toolbar-right { justify-content: center; }
-              .toolbar-right { flex-wrap: wrap; justify-content: center; }
-              .search-bar { width: 100%; max-width: 200px; }
-              .upload-btn { width: 100%; justify-content: center; }
-              .upload-menu { left: auto; right: 0; }
-              .file-item { flex-wrap: wrap; padding: 10px; gap: 6px; }
-              .file-item .info { flex: 1 1 calc(100% - 60px); }
-              .file-item .actions { width: 100%; justify-content: flex-end; padding-top: 4px; border-top: 1px solid #1e293b; }
-              .file-item .actions button { font-size: 16px; padding: 6px 10px; }
-              h1 { font-size: 20px; }
-            }
-          </style>
-          </head>
-          <body>
-          <div class="container">
-            <h1>&#128193; Tailscale File Share</h1>
-            <div class="subtitle">Stored in <code>C:\TailscaleShare</code> &middot; <a href="#" onclick="loadFiles();return false" style="color:#3b82f6">Refresh</a></div>
-            <div class="drop-zone" id="dropZone">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-              <p>Drag &amp; drop files or folders here</p>
-              <div class="hint">or click to browse (supports folders)</div>
-            </div>
-            <input type="file" id="fileInput" multiple>
-            <input type="file" id="folderInput" webkitdirectory multiple>
-            <div class="upload-progress" id="uploadProgress">
-              <div class="bar"><div class="fill" id="progressFill"></div></div>
-              <div class="label" id="progressLabel"></div>
-            </div>
-            <div class="toolbar">
-              <div class="toolbar-left">
-                <h2>Files</h2>
-                <span class="count-label" id="fileCount"></span>
-              </div>
-              <div class="toolbar-right">
-                <div class="upload-wrap">
-                  <button class="upload-btn" id="uploadBtn">&#8593; Upload &#9662;</button>
-                  <div class="upload-menu" id="uploadMenu">
-                    <button onclick="document.getElementById('fileInput').click()">&#128196; Upload Files</button>
-                    <button onclick="pickFolder()">&#128193; Upload Folder</button>
-                  </div>
-                </div>
-                <input type="text" class="search-bar" id="searchBar" placeholder="Filter files..." oninput="filterFiles()">
-                <select class="sort-select" id="sortSelect" onchange="changeSort()">
-                  <option value="name-asc">Name &#9650;</option>
-                  <option value="name-desc">Name &#9660;</option>
-                  <option value="size-desc">Size &#9660;</option>
-                  <option value="size-asc">Size &#9650;</option>
-                  <option value="date-desc" selected>Date &#9660;</option>
-                  <option value="date-asc">Date &#9650;</option>
-                </select>
-                <button class="btn" id="selectAllBtn" onclick="toggleSelectAll()">Select All</button>
-                <button class="btn btn-danger" id="deleteSelectedBtn" onclick="deleteSelected()" style="display:none">Delete</button>
-              </div>
-            </div>
-            <div class="file-list" id="fileList"><div class="empty-state">No files yet.</div></div>
-          </div>
-          <script>
-            const dropZone = document.getElementById('dropZone');
-            const fileInput = document.getElementById('fileInput');
-            const folderInput = document.getElementById('folderInput');
-            const fileList = document.getElementById('fileList');
-            const progress = document.getElementById('uploadProgress');
-            const progressFill = document.getElementById('progressFill');
-            const progressLabel = document.getElementById('progressLabel');
-            const searchBar = document.getElementById('searchBar');
-            const fileCount = document.getElementById('fileCount');
-            const selectAllBtn = document.getElementById('selectAllBtn');
-            const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
-
-            let allFiles = [];
-            let allSelected = false;
-            let sortBy = 'date';
-            let sortDir = 'desc';
-
-            dropZone.addEventListener('click', () => fileInput.click());
-            dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
-            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-            dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); uploadFiles(e.dataTransfer.files); });
-            fileInput.addEventListener('change', () => { if (fileInput.files.length) uploadFiles(fileInput.files); fileInput.value = ''; });
-            folderInput.addEventListener('change', () => { if (folderInput.files.length) uploadFiles(folderInput.files); folderInput.value = ''; });
-
-            document.getElementById('uploadBtn').addEventListener('click', (e) => {
-              e.stopPropagation();
-              const m = document.getElementById('uploadMenu');
-              m.style.display = m.style.display === 'block' ? 'none' : 'block';
-            });
-            document.addEventListener('click', () => document.getElementById('uploadMenu').style.display = 'none');
-
-            async function pickFolder() {
-              document.getElementById('uploadMenu').style.display = 'none';
-              if (window.showDirectoryPicker) {
-                try {
-                  const dir = await window.showDirectoryPicker();
-                  const files = [];
-                  await getFilesRecursive(dir, '', files);
-                  if (files.length) uploadFiles(files);
-                } catch (e) { if (e.name !== 'AbortError') throw e; }
-              } else {
-                folderInput.click();
-              }
-            }
-
-            async function getFilesRecursive(dir, path, files) {
-              for await (const [name, handle] of dir.entries()) {
-                if (handle.kind === 'file') {
-                  const file = await handle.getFile();
-                  Object.defineProperty(file, 'webkitRelativePath', { value: path ? path+'/'+name : name });
-                  files.push(file);
-                } else if (handle.kind === 'directory') {
-                  await getFilesRecursive(handle, path ? path+'/'+name : name, files);
-                }
-              }
-            }
-
-            async function uploadFiles(files) {
-              progress.style.display = 'block';
-              for (const file of files) {
-                const relPath = file.webkitRelativePath && file.webkitRelativePath.length ? file.webkitRelativePath.replaceAll('\\','/') : file.name;
-                const url = '/upload/' + encodeURIComponent(relPath);
-                const xhr = new XMLHttpRequest();
-                xhr.open('PUT', url);
-                xhr.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round(e.loaded/e.total*100); progressFill.style.width = p+'%'; progressLabel.textContent = 'Uploading '+relPath+': '+p+'%'; } };
-                xhr.onload = () => { if (xhr.status === 200) loadFiles(); };
-                xhr.onerror = () => { progressLabel.textContent = 'Failed: '+relPath; };
-                xhr.send(file);
-                await new Promise(r => xhr.onloadend = r);
-              }
-              progressFill.style.width = '100%';
-              progressLabel.textContent = 'All uploads complete!';
-              setTimeout(() => { progress.style.display = 'none'; progressFill.style.width = '0%'; }, 2000);
-            }
-
-            function fmtSize(s) {
-              return s >= 1073741824 ? (s/1073741824).toFixed(1)+' GB' : s >= 1048576 ? (s/1048576).toFixed(1)+' MB' : s >= 1024 ? (s/1024).toFixed(1)+' KB' : s+' B';
-            }
-            function fmtDate(d) { return d; }
-            function fileIcon(name) {
-              const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
-              if (['jpg','jpeg','png','gif','bmp','webp','svg'].includes(ext)) return '&#128247;';
-              if (['mp4','avi','mkv','mov','webm'].includes(ext)) return '&#127909;';
-              if (['mp3','wav','flac','ogg','m4a'].includes(ext)) return '&#127925;';
-              if (['zip','rar','7z','tar','gz'].includes(ext)) return '&#128451;';
-              if (['pdf'].includes(ext)) return '&#128196;';
-              if (['doc','docx','xls','xlsx','ppt','pptx'].includes(ext)) return '&#128203;';
-              if (['js','ts','jsx','tsx','py','rb','go','rs','c','cpp','h','java','cs'].includes(ext)) return '&#128187;';
-              if (['json','xml','yaml','yml','toml','ini','cfg'].includes(ext)) return '&#128449;';
-              if (['txt','md','log','csv'].includes(ext)) return '&#128221;';
-              if (['exe','msi','sh','bat','ps1'].includes(ext)) return '&#9881;';
-              return '&#128196;';
-            }
-
-            async function loadFiles() {
-              const resp = await fetch('/files');
-              allFiles = await resp.json();
-              renderFiles();
-            }
-
-            function changeSort() {
-              const v = document.getElementById('sortSelect').value;
-              [sortBy, sortDir] = v.split('-');
-              renderFiles();
-            }
-
-            function sortFiles(arr) {
-              const cmp = (a, b) => {
-                let va = a[sortBy], vb = b[sortBy];
-                if (sortBy === 'name') { va = va.toLowerCase(); vb = vb.toLowerCase(); return sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va); }
-                return sortDir === 'asc' ? va - vb : vb - va;
-              };
-              return arr.sort(cmp);
-            }
-
-            function renderFiles() {
-              const q = searchBar.value.toLowerCase().trim();
-              let filtered = q ? allFiles.filter(f => f.name.toLowerCase().includes(q)) : allFiles;
-              filtered = sortFiles(filtered);
-              fileCount.textContent = filtered.length+'/'+allFiles.length+' files';
-              if (!filtered.length) {
-                fileList.innerHTML = '<div class=\"empty-state\">'+(q ? 'No files match "'+q+'".' : 'No files yet.')+'</div>';
-                deleteSelectedBtn.style.display = 'none';
-                return;
-              }
-              fileList.innerHTML = filtered.map(f => {
-                const sz = fmtSize(f.size);
-                const dt = fmtDate(f.date);
-                const icon = fileIcon(f.name);
-                const enc = encodeURIComponent(f.name);
-                return '<div class="file-item">'
-                  +'<input type="checkbox" class="cb" data-name="'+f.name.replace(/"/g,'&quot;')+'" onchange="updateDeleteBtn()">'
-                  +'<span class="icon">'+icon+'</span>'
-                  +'<div class="info">'
-                  +'<span class="name"><a href="/download/'+enc+'" download title="Download '+f.name+'">'+escHtml(f.name)+'</a></span>'
-                  +'<span class="meta"><span>'+dt+'</span><span>'+sz+'</span></span>'
-                  +'</div>'
-                  +'<span class="actions">'
-                  +'<button class="rename-btn" title="Rename" onclick="renameFile(\''+enc+'\')">&#9998;</button>'
-                  +'<button class="dl-btn" title="Download" onclick="window.location.href=\'/download/'+enc+'\'">&#8595;</button>'
-                  +'<button class="del-btn" title="Delete" onclick="deleteFile(\''+enc+'\')">&#10005;</button>'
-                  +'</span></div>';
-              }).join('');
-              updateDeleteBtn();
-            }
-
-            function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-
-            function filterFiles() { renderFiles(); }
-
-            function toggleSelectAll() {
-              allSelected = !allSelected;
-              document.querySelectorAll('.file-item .cb').forEach(cb => cb.checked = allSelected);
-              selectAllBtn.textContent = allSelected ? 'Deselect All' : 'Select All';
-              updateDeleteBtn();
-            }
-
-            function updateDeleteBtn() {
-              const checked = document.querySelectorAll('.file-item .cb:checked').length;
-              deleteSelectedBtn.style.display = checked ? 'inline-block' : 'none';
-              deleteSelectedBtn.textContent = 'Delete ('+checked+')';
-            }
-
-            async function deleteFile(name) {
-              if (!confirm('Delete "'+decodeURIComponent(name)+'"?')) return;
-              await fetch('/delete/'+name, { method: 'POST' });
-              loadFiles();
-            }
-
-            async function deleteSelected() {
-              const names = [];
-              document.querySelectorAll('.file-item .cb:checked').forEach(cb => names.push(cb.getAttribute('data-name')));
-              if (!names.length) return;
-              if (!confirm('Delete '+names.length+' selected file(s)?')) return;
-              await fetch('/delete-multiple', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({names}) });
-              loadFiles();
-            }
-
-            async function renameFile(encName) {
-              const oldName = decodeURIComponent(encName);
-              const newName = prompt('Rename "'+oldName+'" to:', oldName);
-              if (!newName || newName === oldName) return;
-              await fetch('/rename', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({oldName, newName}) });
-              loadFiles();
-            }
-
-            loadFiles();
-          </script>
-          </body>
-          </html>
-          '@ | Set-Content -Path $htmlPath -Encoding UTF8
-
-          $serverScript = @'
-            $port = __PORT__
-            $basePath = "__BASEPATH__"
-            $htmlFile = "C:\setup\fs.html"
-            $listener = New-Object System.Net.HttpListener
-            $listener.Prefixes.Add("http://+:$port/")
-            $listener.Start()
-
-            while ($listener.IsListening) {
-              $ctx = $listener.GetContext()
-              $req = $ctx.Request
-              $res = $ctx.Response
-              $path = $req.Url.LocalPath
-
-              try {
-                if ($req.HttpMethod -eq 'GET' -and $path -eq '/') {
-                  $html = [IO.File]::ReadAllText($htmlFile)
-                  $buf = [Text.Encoding]::UTF8.GetBytes($html)
-                  $res.ContentType = 'text/html; charset=utf-8'
-                  $res.ContentLength64 = $buf.Length
-                  $res.OutputStream.Write($buf, 0, $buf.Length)
-                } elseif ($req.HttpMethod -eq 'GET' -and $path -eq '/files') {
-                  $items = Get-ChildItem $basePath -Recurse -File | ForEach-Object {
-                      $rel = $_.FullName.Substring($basePath.Length+1) -replace '\\','/'
-                      [PSCustomObject]@{ name = $rel; size = $_.Length; date = $_.LastWriteTime.ToString('MM/dd HH:mm') }
-                  } | ConvertTo-Json
-                  $buf = [Text.Encoding]::UTF8.GetBytes($items)
-                  $res.ContentType = 'application/json'
-                  $res.ContentLength64 = $buf.Length
-                  $res.OutputStream.Write($buf, 0, $buf.Length)
-                } elseif ($req.HttpMethod -eq 'GET' -and $path -like '/download/*') {
-                  $name = [Uri]::UnescapeDataString($path.Substring(10)).Replace('/','\\')
-                  $fp = Join-Path $basePath $name
-                  if (Test-Path $fp) {
-                    $bytes = [IO.File]::ReadAllBytes($fp)
-                    $res.ContentType = 'application/octet-stream'
-                    $res.Headers.Add('Content-Disposition', 'attachment; filename="'+([IO.Path]::GetFileName($fp))+'"')
-                    $res.ContentLength64 = $bytes.Length
-                    $res.OutputStream.Write($bytes, 0, $bytes.Length)
-                  } else { $res.StatusCode = 404; $buf = [Text.Encoding]::UTF8.GetBytes('Not found'); $res.ContentLength64 = $buf.Length; $res.OutputStream.Write($buf,0,$buf.Length) }
-                } elseif ($req.HttpMethod -eq 'PUT' -and $path -like '/upload/*') {
-                  # Save raw PUT body to target path (supports folders)
-                  $name = [Uri]::UnescapeDataString($path.Substring(8)).Replace('/','\\')
-                  $fp = Join-Path $basePath $name
-                  $dir = Split-Path $fp -Parent
-                  if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-                  $fs = [IO.File]::Open($fp, [IO.FileMode]::Create)
-                  try { $req.InputStream.CopyTo($fs) } finally { $fs.Close() }
-                  $buf = [Text.Encoding]::UTF8.GetBytes('OK')
-                  $res.ContentLength64 = $buf.Length; $res.OutputStream.Write($buf,0,$buf.Length)
-                } elseif ($req.HttpMethod -eq 'POST' -and $path -like '/delete/*') {
-                  $name = [Uri]::UnescapeDataString($path.Substring(8)).Replace('/','\\')
-                  $fp = Join-Path $basePath $name
-                  if (Test-Path $fp) { Remove-Item $fp -Force -Recurse }
-                  $buf = [Text.Encoding]::UTF8.GetBytes('OK')
-                  $res.ContentLength64 = $buf.Length; $res.OutputStream.Write($buf,0,$buf.Length)
-                } elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/delete-multiple') {
-                  $reader = New-Object IO.StreamReader($req.InputStream)
-                  $body = $reader.ReadToEnd(); $reader.Close()
-                  $data = $body | ConvertFrom-Json
-                  foreach ($n in $data.names) {
-                    $fp = Join-Path $basePath ($n -replace '/','\\')
-                    if (Test-Path $fp) { Remove-Item $fp -Force -Recurse }
-                  }
-                  $buf = [Text.Encoding]::UTF8.GetBytes('OK')
-                  $res.ContentLength64 = $buf.Length; $res.OutputStream.Write($buf,0,$buf.Length)
-                } elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/rename') {
-                  $reader = New-Object IO.StreamReader($req.InputStream)
-                  $body = $reader.ReadToEnd(); $reader.Close()
-                  $data = $body | ConvertFrom-Json
-                  $oldFp = Join-Path $basePath ($data.oldName -replace '/','\\')
-                  $newFp = Join-Path $basePath ($data.newName -replace '/','\\')
-                  $dir = Split-Path $newFp -Parent
-                  if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-                  if (Test-Path $oldFp) { Rename-Item -Path $oldFp -NewName (Split-Path $newFp -Leaf) -Force }
-                  $buf = [Text.Encoding]::UTF8.GetBytes('OK')
-                  $res.ContentLength64 = $buf.Length; $res.OutputStream.Write($buf,0,$buf.Length)
-                } else {
-                  $res.StatusCode = 404; $buf = [Text.Encoding]::UTF8.GetBytes('Not found')
-                  $res.ContentLength64 = $buf.Length; $res.OutputStream.Write($buf,0,$buf.Length)
-                }
-              } catch {
-                try { $res.StatusCode = 500; $buf = [Text.Encoding]::UTF8.GetBytes('Error: '+$_.Exception.Message); $res.ContentLength64 = $buf.Length; $res.OutputStream.Write($buf,0,$buf.Length) } catch {}
-              }
-              $res.OutputStream.Close()
-            }
-          '@
-
-          $serverScript = $serverScript.Replace('__PORT__', $webPort).Replace('__BASEPATH__', $sharePath)
-
+          $serverScript = (Get-Content "$env:GITHUB_WORKSPACE\.github\workflows\file-server.ps1" -Raw) -replace '__PORT__', $webPort -replace '__BASEPATH__', $sharePath
           $serverPath = "C:\setup\file-server.ps1"
           $serverScript | Out-File $serverPath -Encoding UTF8
 
@@ -868,6 +930,7 @@ jobs:
               New-NetFirewallRule -DisplayName $fwRuleName -Direction Inbound -LocalPort $webPort -Protocol TCP -Action Allow -RemoteAddress "100.64.0.0/10"
           }
 
+          # Long-running HTTP listener — must run in background as a service
           Start-Process powershell -ArgumentList "-ExecutionPolicy Bypass -File `"$serverPath`"" -WindowStyle Hidden
           Start-Sleep -Seconds 2
           Write-Host "Web file server started on http://${env:TAILSCALE_IP}:$webPort"
@@ -876,15 +939,25 @@ jobs:
         run: |
           $sshPort = 2222
           $installDir = "C:\Program Files\OpenSSH"
-          $url = "https://github.com/PowerShell/Win32-OpenSSH/releases/download/v9.5.0.0p1-Beta/OpenSSH-Win64.zip"
+          $release = $null
+          try {
+              $release = Invoke-RestMethod -Uri "https://api.github.com/repos/PowerShell/Win32-OpenSSH/releases/latest" -UseBasicParsing
+          } catch { }
+          $tag = if ($release -and $release.tag_name) { $release.tag_name } else { "v9.5.0.0p1-Beta" }
+          $url = "https://github.com/PowerShell/Win32-OpenSSH/releases/download/$tag/OpenSSH-Win64.zip"
 
           if (-not (Test-Path "$installDir\sshd.exe")) {
-              Write-Host "Downloading portable OpenSSH from GitHub..."
+              Write-Host "Downloading portable OpenSSH from GitHub... (tag: $tag)"
               $zip = "$env:TEMP\OpenSSH.zip"
-              Invoke-WebRequest -Uri $url -OutFile $zip
-              Expand-Archive -Path $zip -DestinationPath $installDir -Force
-              Remove-Item $zip -Force
-              Write-Host "Extracted to $installDir"
+              try {
+                  Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -ErrorAction Stop
+                  Expand-Archive -Path $zip -DestinationPath $installDir -Force
+                  Remove-Item $zip -Force
+                  Write-Host "Extracted to $installDir"
+              } catch {
+                  Write-Error "Failed to download OpenSSH: $_"
+                  exit 1
+              }
           } else {
               Write-Host "OpenSSH already present at $installDir"
           }
@@ -943,460 +1016,9 @@ jobs:
             }
             Write-Host "sshd will auto-start 10 seconds after RDP user logs in on port $sshPort"
 
-      - name: Configure Git
-        run: |
-          $gitName = "${{ secrets.GIT_USERNAME }}"
-          $gitEmail = "${{ secrets.GIT_EMAIL }}"
-          if (-not $gitName -or -not $gitEmail) {
-              Write-Host "GIT_USERNAME or GIT_EMAIL secret not set, skipping Git config..."
-              exit 0
-          }
-          git config --system user.name "$gitName"
-          git config --system user.email "$gitEmail"
-          git config --system core.autocrlf false
-          git config --system init.defaultBranch main
-          Write-Host "Git configured for $gitName!"
-
-      - name: Start Background Installs (VS Code & Extensions)
-        if: ${{ github.event.inputs.install_vscode == 'true' || github.event.inputs.install_extensions == 'true' }}
-        run: |
-          $env:INSTALL_VSCODE = "${{ github.event.inputs.install_vscode }}"
-          $env:INSTALL_EXTENSIONS = "${{ github.event.inputs.install_extensions }}"
-          $script = @'
-            $statusFile = "C:\setup_status.txt"
-            function Write-Status($component, $state) {
-              "[$([DateTime]::Now.ToString('HH:mm:ss'))] $state`: $component" | Out-File $statusFile -Append -Encoding UTF8
-            }
-            function Send-Notify($title, $msg) {
-              msg * "$title`: $msg" 2>$null | Out-Null
-            }
-
-            Write-Status "VS Code" "INSTALL_STARTED"
-
-            if ($env:INSTALL_VSCODE -eq 'true') {
-              Write-Host "[BG] Installing Visual Studio Code..."
-              $wingetArgs = @(
-                  'install',
-                  '-e',
-                  '--id',
-                  'Microsoft.VisualStudioCode',
-                  '--silent',
-                  '--accept-package-agreements',
-                  '--accept-source-agreements',
-                  '--scope',
-                  'machine'
-              )
-              & winget @wingetArgs > $null 2>&1
-              if ($LASTEXITCODE -ne 0) {
-                  Write-Error "[BG] VS Code install failed (winget exit code $LASTEXITCODE)"
-                  exit $LASTEXITCODE
-              }
-              Write-Host "[BG] Visual Studio Code installed."
-              Write-Host "[BG] Refreshing PATH and verifying installed code.cmd..."
-              $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
-
-              $vsCodeCandidates = @(
-                  "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd",
-                  "C:\Program Files\Microsoft VS Code\bin\code.cmd"
-              )
-
-              $codeCmd = $vsCodeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-
-              if (-not $codeCmd) {
-                  Write-Error "[BG] VS Code installation failed: code.cmd not found"
-                  exit 1
-              }
-
-              $version = (& $codeCmd --version)[0]
-              Write-Host "[BG] VS Code version: $version"
-
-              $vsCodeBinDir = Split-Path $codeCmd -Parent
-              $machinePath = [System.Environment]::GetEnvironmentVariable("Path", "Machine")
-              if ($machinePath -notlike "*$vsCodeBinDir*") {
-                  [System.Environment]::SetEnvironmentVariable("Path", $machinePath + ";" + $vsCodeBinDir, "Machine")
-              }
-              Write-Host "[BG] Added $vsCodeBinDir to system PATH"
-
-              $vsCodeExe = (Split-Path $codeCmd -Parent) + "\..\Code.exe"
-
-              # ── Desktop shortcut with WScript fallback ──────────────────
-              foreach ($user in @("runneradmin", "RDP")) {
-                  $userDesktop = "C:\Users\$user\Desktop"
-                  if (-not (Test-Path $userDesktop)) {
-                      New-Item -ItemType Directory -Path $userDesktop -Force | Out-Null
-                  }
-                  $ok = $false
-                  try {
-                      $wshell = New-Object -ComObject WScript.Shell
-                      $shortcut = $wshell.CreateShortcut("$userDesktop\Visual Studio Code.lnk")
-                      $shortcut.TargetPath = $vsCodeExe
-                      $shortcut.WorkingDirectory = "%USERPROFILE%"
-                      $shortcut.Description = "Visual Studio Code"
-                      $shortcut.Save()
-                      Write-Host "[BG] Desktop shortcut created for $user"
-                      $ok = $true
-                  } catch {
-                      Write-Host "[BG] WScript shortcut failed for $user, creating .url fallback"
-                  }
-                  if (-not $ok) {
-                      $urlContent = "[InternetShortcut]`nURL=file:///$($vsCodeExe.Replace('\','/'))`nIconIndex=0`nIconFile=$vsCodeExe"
-                      Set-Content -Path "$userDesktop\Visual Studio Code.url" -Value $urlContent -Encoding UTF8
-                      Write-Host "[BG] .url fallback shortcut created for $user"
-                  }
-              }
-
-              # ── Pin to current user's (runneradmin) taskbar ────────────────
-              $startMenuPath = "C:\ProgramData\Microsoft\Windows\Start Menu\Programs"
-              try {
-                  $wshell = New-Object -ComObject WScript.Shell
-                  $stShortcut = $wshell.CreateShortcut("$startMenuPath\Visual Studio Code.lnk")
-                  $stShortcut.TargetPath = $vsCodeExe
-                  $stShortcut.Save()
-                  try {
-                      $shell = New-Object -ComObject Shell.Application
-                      $folder = $shell.Namespace($startMenuPath)
-                      $item = $folder.ParseName("Visual Studio Code.lnk")
-                      if ($item) {
-                          $verb = $item.Verbs() | Where-Object { $_.Name -match "(?i)pin to taskbar" }
-                          if ($verb) { $verb.DoIt(); Write-Host "[BG] VS Code pinned to taskbar" }
-                      }
-                  } catch { Write-Host "[BG] Taskbar pin skipped (current user)" }
-              } catch { Write-Host "[BG] Start menu shortcut skipped" }
-
-              # ── Schedule pinning for RDP user (runs on their first logon) ─
-              $rdpPassword = $null
-              if ($env:RDP_CREDS -match 'Password: (.+)$') { $rdpPassword = $Matches[1] }
-              if ($rdpPassword) {
-                  $pinScript = @'
-                    $codeCmd = "C:\Program Files\Microsoft VS Code\bin\code.cmd"
-                    $vsCodeExe = "C:\Program Files\Microsoft VS Code\Code.exe"
-                    $sp = "C:\ProgramData\Microsoft\Windows\Start Menu\Programs"
-                    $retries = 0
-                    while ((-not (Test-Path $vsCodeExe)) -and $retries -lt 30) { Start-Sleep -Seconds 10; $retries++ }
-                    if (Test-Path $vsCodeExe) {
-                        try {
-                            $w = New-Object -ComObject WScript.Shell
-                            $s = $w.CreateShortcut("$sp\Visual Studio Code.lnk"); $s.TargetPath = $vsCodeExe; $s.Save()
-                            $sh = New-Object -ComObject Shell.Application
-                            $i1 = $sh.Namespace($sp).ParseName("Visual Studio Code.lnk")
-                            if ($i1) { $v = $i1.Verbs() | Where-Object { $_.Name -match "(?i)pin to taskbar" }; if ($v) { $v.DoIt() } }
-                        } catch { }
-                        try {
-                            $i2 = $sh.Namespace($sp).ParseName("Windows Terminal.lnk")
-                            if ($i2) { $v = $i2.Verbs() | Where-Object { $_.Name -match "(?i)pin to taskbar" }; if ($v) { $v.DoIt() } }
-                        } catch { }
-                    }
-            '@
-                  $pinScriptPath = "C:\setup\pin_rdp_taskbar.ps1"
-                  New-Item -ItemType Directory -Path "C:\setup" -Force | Out-Null
-                  $pinScript | Out-File $pinScriptPath -Encoding UTF8
-                  $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -File `"$pinScriptPath`" -WindowStyle Hidden"
-                  $trigger = New-ScheduledTaskTrigger -AtLogOn -User "RDP"
-                  $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -Hidden
-                  Register-ScheduledTask -TaskName "RDP-PinTaskbar" -Action $action -Trigger $trigger -Settings $settings -User "RDP" -Password $rdpPassword -RunLevel Limited 2>$null | Out-Null
-                  Write-Host "[BG] Scheduled RDP taskbar pin (pins VS Code + Terminal on login)"
-              }
-
-                            # ── Schedule RDP logon diagnostics (runs on each RDP logon) ──
-                            $diagScript = @'
-                                $out = "C:\setup\rdp_login_diagnostics.txt"
-                                New-Item -ItemType Directory -Path "C:\setup" -Force | Out-Null
-                                Add-Content -Path $out -Value ("=== RDP Logon Diagnostics: $(Get-Date) ===")
-                                try {
-                                    Add-Content -Path $out -Value ("whoami: " + (whoami))
-                                    Add-Content -Path $out -Value ("CurrentUser: " + $env:USERNAME)
-                                    Add-Content -Path $out -Value "\n-- Services --"
-                                    Get-Service UserProfileService, TermService | Select-Object Name, Status, StartType | Format-List | Out-String | Add-Content -Path $out
-                                    Add-Content -Path $out -Value "\n-- Scheduled Tasks --"
-                                    schtasks /Query /FO LIST /V | Out-String | Add-Content -Path $out
-                                    Add-Content -Path $out -Value "\n-- RDP User Profile --"
-                                    if (Test-Path "C:\Users\RDP") { Get-ChildItem "C:\Users\RDP" -Force | Select Name, LastWriteTime | Out-String | Add-Content -Path $out } else { Add-Content -Path $out -Value "C:\Users\RDP missing" }
-                                    Add-Content -Path $out -Value "\n-- SMB Shares --"
-                                    try { Get-SmbShare | Out-String | Add-Content -Path $out } catch { Add-Content -Path $out -Value "Get-SmbShare failed: $_" }
-                                    Add-Content -Path $out -Value "\n-- Recent Application Events (last 10 minutes) --"
-                                    $start = (Get-Date).AddMinutes(-10)
-                                    Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$start} -MaxEvents 200 | Format-List -Property TimeCreated, Id, LevelDisplayName, ProviderName, Message | Out-String | Add-Content -Path $out
-                                    Add-Content -Path $out -Value "\n-- Recent System Events (last 10 minutes) --"
-                                    Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=$start} -MaxEvents 200 | Format-List -Property TimeCreated, Id, LevelDisplayName, ProviderName, Message | Out-String | Add-Content -Path $out
-                                    Add-Content -Path $out -Value "\n-- End Diagnostics --"
-                                } catch {
-                                    Add-Content -Path $out -Value ("Diagnostics failed: " + $_.Exception.Message)
-                                }
-                            '@
-                            $diagPath = "C:\setup\rdp_diagnostics.ps1"
-                            New-Item -ItemType Directory -Path "C:\setup" -Force | Out-Null
-                            $diagScript | Out-File -FilePath $diagPath -Encoding UTF8
-                            # Register scheduled task to run diagnostics at RDP user logon
-                            $rdpPassword = $null
-                            if ($env:RDP_CREDS -match 'Password: (.+)$') { $rdpPassword = $Matches[1] }
-                            if ($rdpPassword) {
-                                    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -File `"$diagPath`""
-                                    $trigger = New-ScheduledTaskTrigger -AtLogOn -User "RDP"
-                                    $trigger.Delay = "PT15S"
-                                    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -Hidden
-                                    Register-ScheduledTask -TaskName "RDP-Logon-Diagnostics" -Action $action -Trigger $trigger -Settings $settings -User "RDP" -Password $rdpPassword -RunLevel Limited -Force
-                                    Write-Host "[BG] Scheduled RDP logon diagnostics"
-                            } else {
-                                    Write-Host "[BG] RDP password not available; diagnostics task not registered under RDP user"
-                            }
-
-              # ── VS Code Settings ─────────────────────────────────────────
-              $settingsDir = "C:\Users\RDP\AppData\Roaming\Code\User"
-              New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
-              $settings = @{
-                  "editor.fontSize" = 16
-                  "files.autoSave" = "afterDelay"
-                  "files.autoSaveDelay" = 1000
-                  "explorer.compactFolders" = $false
-              }
-              $settings | ConvertTo-Json | Set-Content -Path "$settingsDir\settings.json" -Encoding UTF8
-              Write-Host "[BG] VS Code settings written for RDP user"
-            }
-
-            if ($env:INSTALL_EXTENSIONS -eq 'true') {
-              if (-not $codeCmd) {
-                  $vsCodeCandidates = @(
-                      "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd",
-                      "C:\Program Files\Microsoft VS Code\bin\code.cmd"
-                  )
-                  $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
-                  $codeCmd = $vsCodeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-              }
-
-              if (-not $codeCmd) {
-                  Write-Error "[BG] VS Code not found, cannot install extensions"
-                  exit 1
-              }
-
-              $extensions = @(
-                  "GitHub.copilot",
-                  "GitHub.vscode-github-actions",
-                  "GitHub.vscode-pull-request-github",
-                  "sst-dev.opencode",
-                  "ms-python.python",
-                  "ms-python.vscode-pylance",
-                  "ms-python.black-formatter",
-                  "ms-toolsai.jupyter",
-                  "Google.colab",
-                  "formulahendry.auto-rename-tag",
-                  "formulahendry.auto-close-tag",
-                  "formulahendry.code-runner",
-                  "dbaeumer.vscode-eslint",
-                  "esbenp.prettier-vscode",
-                  "joy-yu.css-snippets",
-                  "pranaygp.vscode-css-peek",
-                  "stivo.tailwind-fold",
-                  "bradlc.vscode-tailwindcss",
-                  "dsznajder.es7-react-js-snippets",
-                  "christian-kohler.path-intellisense",
-                  "christian-kohler.npm-intellisense",
-                  "WallabyJs.quokka-vscode",
-                  "WallabyJs.wallaby-vscode",
-                  "chakrounanas.turbo-console-log",
-                  "naumovs.color-highlight",
-                  "PKief.material-icon-theme",
-                  "eamodio.gitlens",
-                  "ms-vsliveshare.vsliveshare",
-                  "janisdd.vscode-edit-csv",
-                  "mikestead.dotenv",
-                  "humao.rest-client",
-                  "rangav.vscode-thunder-client",
-                  "Prisma.prisma",
-                  "ms-azuretools.vscode-docker",
-                  "ritwickdey.LiveServer",
-                  "streetsidesoftware.code-spell-checker"
-              )
-
-              $existingExts = & $codeCmd --list-extensions
-              if ($existingExts -match 'copilot') {
-                  Write-Host "[BG] Copilot is already present, skipping GitHub.copilot"
-                  $extensions = $extensions | Where-Object { $_ -notmatch 'copilot' }
-              }
-
-              foreach ($ext in $extensions) {
-                  if ($existingExts -contains $ext) {
-                      Write-Host "[BG] Already installed: $ext"
-                  } else {
-                      Write-Host "[BG] Installing extension: $ext"
-                      & $codeCmd --install-extension $ext --force 2>&1
-                  }
-              }
-
-              $rdpExtensions = "C:\Users\RDP\.vscode\extensions"
-              $srcExtensions = "$env:USERPROFILE\.vscode\extensions"
-              if (Test-Path $srcExtensions) {
-                  New-Item -ItemType Directory -Path $rdpExtensions -Force | Out-Null
-                  Copy-Item -Path "$srcExtensions\*" -Destination $rdpExtensions -Recurse -Force
-                  Write-Host "[BG] Copied extensions to RDP user profile"
-              }
-
-              Write-Host "[BG] VS Code extensions installed!"
-            }
-
-            Write-Status "VS Code" "INSTALL_DONE"
-            Send-Notify "VS Code" "VS Code + extensions ready. RDP pin scheduled."
-            Write-Host "[BG] Visual Studio Code setup complete!"
-          '@
-          $scriptPath = "$env:TEMP\install_vscode_bg.ps1"
-          $script | Out-File $scriptPath -Encoding UTF8
-          Start-Process powershell -ArgumentList "-ExecutionPolicy Bypass -File `"$scriptPath`"" -WindowStyle Hidden
-          Write-Host "VS Code & Extension background installs started..."
-
-      - name: Start Background Installs (winget — Node.js + npm)
-        if: ${{ github.event.inputs.install_node == 'true' }}
-        run: |
-          $script = @'
-            $statusFile = "C:\setup_status.txt"
-            function Write-Status($component, $state) {
-              "[$([DateTime]::Now.ToString("HH:mm:ss"))] $state`: $component" | Out-File $statusFile -Append -Encoding UTF8
-            }
-            function Send-Notify($title, $msg) {
-              msg * "$title`: $msg" 2>$null | Out-Null
-            }
-
-            Write-Status "Node.js" "INSTALL_STARTED"
-            Write-Host "[BG] Installing Node.js..."
-
-            # ── Node.js ───────────────────────────────────────────────
-            winget install -e --id OpenJS.NodeJS --silent --accept-package-agreements --accept-source-agreements --scope machine
-            $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
-            npm install -g yarn pnpm typescript ts-node nodemon
-
-            Write-Status "Node.js" "INSTALL_DONE"
-            Send-Notify "Node.js" "Node + npm global packages installed."
-            Write-Host "[BG] Node.js + npm packages done!"
-          '@
-          $scriptPath = "$env:TEMP\install_node_bg.ps1"
-          $script | Out-File $scriptPath -Encoding UTF8
-          Start-Process powershell -ArgumentList "-ExecutionPolicy Bypass -File `"$scriptPath`"" -WindowStyle Hidden
-          Write-Host "Node background installs started..."
-
-      - name: Start Background Installs (winget — CLI tools)
-        if: ${{ github.event.inputs.install_cli == 'true' }}
-        run: |
-          $script = @'
-            $statusFile = "C:\setup_status.txt"
-            function Write-Status($component, $state) {
-              "[$([DateTime]::Now.ToString("HH:mm:ss"))] $state`: $component" | Out-File $statusFile -Append -Encoding UTF8
-            }
-            function Send-Notify($title, $msg) {
-              msg * "$title`: $msg" 2>$null | Out-Null
-            }
-
-            Write-Status "CLI Tools" "INSTALL_STARTED"
-            Write-Host "[BG] Installing CLI tools..."
-
-            # ── CLI Tools ─────────────────────────────────────────────
-            winget install -e --id GitHub.cli --silent --accept-package-agreements --accept-source-agreements --scope machine
-            winget install -e --id JernejSimoncic.Wget --silent --accept-package-agreements --accept-source-agreements --scope machine
-            winget upgrade --id JernejSimoncic.Wget --silent --accept-package-agreements --accept-source-agreements 2>$null | Out-Null
-            winget install -e --id Oven-sh.Bun --silent --accept-package-agreements --accept-source-agreements --scope machine
-
-            Write-Status "CLI Tools" "INSTALL_DONE"
-            Send-Notify "CLI Tools" "gh, wget, bun installed."
-            Write-Host "[BG] CLI tools done!"
-          '@
-          $scriptPath = "$env:TEMP\install_cli_bg.ps1"
-          $script | Out-File $scriptPath -Encoding UTF8
-          Start-Process powershell -ArgumentList "-ExecutionPolicy Bypass -File `"$scriptPath`"" -WindowStyle Hidden
-          Write-Host "CLI background installs started..."
-
-      - name: Start Background Installs (pip — Python Packages)
-        if: ${{ github.event.inputs.install_python == 'true' }}
-        run: |
-          $script = @'
-            $statusFile = "C:\setup_status.txt"
-            function Write-Status($component, $state) {
-              "[$([DateTime]::Now.ToString("HH:mm:ss"))] $state`: $component" | Out-File $statusFile -Append -Encoding UTF8
-            }
-            function Send-Notify($title, $msg) {
-              msg * "$title`: $msg" 2>$null | Out-Null
-            }
-
-            Write-Status "Python Packages" "INSTALL_STARTED"
-            Write-Host "[BG] Installing Python packages..."
-
-            $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
-            python -m pip install --upgrade pip
-            python -m pip install requests numpy pandas flask fastapi uvicorn django python-dotenv httpx pytest black pylint
-
-            Write-Status "Python Packages" "INSTALL_DONE"
-            Send-Notify "Python Packages" "pip installs completed."
-            Write-Host "[BG] Python packages done!"
-          '@
-          $scriptPath = "$env:TEMP\install_pip_bg.ps1"
-          $script | Out-File $scriptPath -Encoding UTF8
-          Start-Process powershell -ArgumentList "-ExecutionPolicy Bypass -File `"$scriptPath`"" -WindowStyle Hidden
-          Write-Host "pip background installs started..."
-
-      - name: Start Background Installs (Windows Terminal)
-        run: |
-          $script = @'
-            $statusFile = "C:\setup_status.txt"
-            function Write-Status($component, $state) {
-              "[$([DateTime]::Now.ToString("HH:mm:ss"))] $state`: $component" | Out-File $statusFile -Append -Encoding UTF8
-            }
-            function Send-Notify($title, $msg) {
-              msg * "$title`: $msg" 2>$null | Out-Null
-            }
-
-            Write-Status "Windows Terminal" "INSTALL_STARTED"
-            Write-Host "[BG] Installing Windows Terminal..."
-
-            winget install -e --id Microsoft.WindowsTerminal --silent --accept-package-agreements --accept-source-agreements --scope machine 2>$null | Out-Null
-
-            # Find Terminal executable
-            $termCandidates = @(
-                "$env:LOCALAPPDATA\Microsoft\WindowsApps\wt.exe",
-                "C:\Program Files\WindowsApps\*WindowsTerminal*\wt.exe"
-            )
-            $termExe = $null
-            foreach ($c in $termCandidates) {
-                $found = Get-ChildItem $c -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
-                if ($found) { $termExe = $found; break }
-            }
-            if (-not $termExe) { $termExe = "wt.exe" }
-
-            # Desktop shortcut for RDP
-            $rdpDesktop = "C:\Users\RDP\Desktop"
-            if (-not (Test-Path $rdpDesktop)) { New-Item -ItemType Directory -Path $rdpDesktop -Force | Out-Null }
-            try {
-                $wshell = New-Object -ComObject WScript.Shell
-                $shortcut = $wshell.CreateShortcut("$rdpDesktop\Windows Terminal.lnk")
-                $shortcut.TargetPath = $termExe
-                $shortcut.Save()
-                Write-Host "[BG] Terminal shortcut on RDP desktop"
-
-                # Pin to current user's taskbar (RDP pin handled by scheduled task)
-                $startMenuPath = "C:\ProgramData\Microsoft\Windows\Start Menu\Programs"
-                $stShortcut = $wshell.CreateShortcut("$startMenuPath\Windows Terminal.lnk")
-                $stShortcut.TargetPath = $termExe
-                $stShortcut.Save()
-                try {
-                    $shell = New-Object -ComObject Shell.Application
-                    $folder = $shell.Namespace($startMenuPath)
-                    $item = $folder.ParseName("Windows Terminal.lnk")
-                    if ($item) {
-                        $verbs = $item.Verbs()
-                        foreach ($v in $verbs) {
-                            if ($v.Name -match "(?i)pin to taskbar") { $v.DoIt(); break }
-                        }
-                    }
-                } catch { Write-Host "[BG] Taskbar pin skipped" }
-            } catch { Write-Host "[BG] Terminal shortcut creation skipped" }
-
-            Write-Status "Windows Terminal" "INSTALL_DONE"
-            Send-Notify "Windows Terminal" "Installed with desktop shortcut."
-            Write-Host "[BG] Windows Terminal setup done!"
-          '@
-          $scriptPath = "$env:TEMP\install_terminal_bg.ps1"
-          $script | Out-File $scriptPath -Encoding UTF8
-          Start-Process powershell -ArgumentList "-ExecutionPolicy Bypass -File `"$scriptPath`"" -WindowStyle Hidden
-          Write-Host "Windows Terminal background install started..."
-
       - name: Maintain Connection
         run: |
-          $statusFile = "C:\setup_status.txt"
+          . "$env:GITHUB_WORKSPACE\.github\workflows\setup-lib.ps1"
           $startTime = Get-Date
           $lastLineCount = 0
           $warn330 = $false
@@ -1409,7 +1031,7 @@ jobs:
           Write-Host "Username: RDP"
           Write-Host "Password: $env:RDP_CREDS"
           Write-Host "==================`n"
-          Write-Host "All installs running in background — status updates appear below as they complete.`n"
+          Write-Host "All tools installed and sharing services ready — session active.`n"
 
           while ($true) {
               $elapsedMin = [int](Get-Date).Subtract($startTime).TotalMinutes
@@ -1485,3 +1107,32 @@ jobs:
 
               Start-Sleep -Seconds 120
           }
+
+      - name: Cleanup — Tailscale logout and remove RDP user
+        if: always()
+        run: |
+          Write-Host "Running cleanup..."
+
+          # Tailscale logout (removes device from Tailscale dashboard instantly)
+          $tsExe = $env:TAILSCALE_EXE
+          if ($tsExe -and (Test-Path $tsExe)) {
+            Write-Host "Logging out of Tailscale..."
+            & $tsExe logout 2>&1 | ForEach-Object { Write-Host $_ }
+            Write-Host "Tailscale logout done."
+          } else {
+            Write-Host "Tailscale not found, skipping logout."
+          }
+
+          # Remove RDP local user and profile
+          $rdpUser = "RDP"
+          if (Get-LocalUser -Name $rdpUser -ErrorAction SilentlyContinue) {
+            Write-Host "Removing RDP user..."
+            Remove-LocalUser -Name $rdpUser -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+            Remove-Item -Recurse -Force "C:\Users\$rdpUser" -ErrorAction SilentlyContinue
+            Write-Host "RDP user removed."
+          } else {
+            Write-Host "RDP user not found, skipping."
+          }
+
+          Write-Host "Cleanup complete."
