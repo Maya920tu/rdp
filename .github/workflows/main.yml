@@ -348,14 +348,13 @@ jobs:
           $defaultHivePath = "C:\Users\Default\NTUSER.DAT"
           if (Test-Path $defaultHivePath) {
               reg.exe load "HKU\DefaultUser" "$defaultHivePath" 2>$null
-              if (Test-Path "HKU:\DefaultUser") {
-                  New-Item -Path "HKU:\DefaultUser\Software\Microsoft\Clipboard" -Force | Out-Null
-                  Set-ItemProperty -Path "HKU:\DefaultUser\Software\Microsoft\Clipboard" -Name "EnableClipboardHistory" -Value 1 -Type DWord -Force
-                  reg.exe unload "HKU\DefaultUser" 2>$null
+              reg.exe add "HKU\DefaultUser\Software\Microsoft\Clipboard" /v "EnableClipboardHistory" /t REG_DWORD /d 1 /f 2>$null
+              if ($LASTEXITCODE -eq 0) {
                   Write-Host "Clipboard history enabled (Win+V works in RDP)"
               } else {
-                  Write-Host "Default user hive mounted, but HKU:\DefaultUser is unavailable. Clipboard history will use Windows default."
+                  Write-Host "Default user hive unavailable. Clipboard history will use Windows default."
               }
+              reg.exe unload "HKU\DefaultUser" 2>$null
           } else {
               Write-Host "Default user hive file not found, clipboard history will use Windows default"
           }
@@ -462,7 +461,7 @@ jobs:
           Write-Host "Git configured for $gitName!"
 
       - name: Checkout repository (for helper files)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           sparse-checkout: |
             .github/workflows/fs.html
@@ -664,7 +663,6 @@ jobs:
             }
 
             $extensions = @(
-              "GitHub.copilot",
               "GitHub.vscode-github-actions",
               "GitHub.vscode-pull-request-github",
               "sst-dev.opencode",
@@ -703,10 +701,6 @@ jobs:
             )
 
             $existingExts = & $codeCmd --list-extensions
-            if ($existingExts -match 'copilot') {
-              Write-Host "Copilot is already present, skipping GitHub.copilot"
-              $extensions = $extensions | Where-Object { $_ -notmatch 'copilot' }
-            }
 
             foreach ($ext in $extensions) {
               if ($existingExts -contains $ext) {
@@ -824,6 +818,7 @@ jobs:
           Write-Status "Windows Terminal" "INSTALL_STARTED"
           Write-Host "Installing Windows Terminal..."
           Write-Host "Windows Terminal is an MSIX app — only user-scope install is supported."
+          $wtInstallFailed = $false
           Install-Or-Update -Id Microsoft.WindowsTerminal -Name "Windows Terminal"
           if ($script:lastWingetCode -ne 0) {
             Write-Host "::warning::Windows Terminal install failed (exit code $script:lastWingetCode) — continuing without it."
